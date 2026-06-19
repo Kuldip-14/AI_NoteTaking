@@ -5,281 +5,341 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
 type Note = {
-_id: string;
-title: string;
-content: string;
+  _id: string;
+  title: string;
+  content: string;
 };
 
 export default function NotePage({
-params,
+  params,
 }: {
-params: Promise<{ id: string }>;
+  params: Promise<{ id: string }>;
 }) {
-const router = useRouter();
+  const router = useRouter();
 
-const [note, setNote] =
-useState<Note | null>(null);
+  const [note, setNote] =
+    useState<Note | null>(null);
 
-const [loading, setLoading] =
-useState(false);
+  const [loading, setLoading] =
+    useState(false);
 
-const [shareUrl, setShareUrl] =
-useState("");
+  const [shareUrl, setShareUrl] =
+    useState("");
 
-const [shareType, setShareType] =
-useState("TIME_BASED");
+  // NEW
+  const [shareId, setShareId] =
+    useState("");
 
-const [accessType, setAccessType] =
-useState("PUBLIC");
+  const [shareType, setShareType] =
+    useState("TIME_BASED");
 
-const [password, setPassword] =
-useState("");
+  const [accessType, setAccessType] =
+    useState("PUBLIC");
 
-const [expiryDate, setExpiryDate] =
-useState("");
+  const [password, setPassword] =
+    useState("");
 
-useEffect(() => {
-const token =
-localStorage.getItem("token");
+  const [expiryDate, setExpiryDate] =
+    useState("");
 
-if (!token) {
-  router.push("/login");
-  return;
-}
+  useEffect(() => {
+    const token =
+      localStorage.getItem("token");
 
-loadNote();
+    if (!token) {
+      router.push("/login");
+      return;
+    }
 
+    loadNote();
+  }, [router]);
 
-}, [router]);
+  const loadNote = async () => {
+    try {
+      const { id } =
+        await params;
 
-const loadNote = async () => {
-try {
-const { id } = await params;
+      const response =
+        await fetch(
+          `/api/notes/${id}`
+        );
 
+      const data =
+        await response.json();
 
-  const response = await fetch(
-    `/api/notes/${id}`
-  );
-
-  const data =
-    await response.json();
-
-  if (data.success) {
-    setNote(data.note);
-  }
-} catch (error) {
-  console.error(error);
-}
-
-
-};
-
-const generateShareLink =
-async () => {
-if (!note) return;
-
-
-  try {
-    setLoading(true);
-
-    const response = await fetch(
-      "/api/share/create",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type":
-            "application/json",
-        },
-        body: JSON.stringify({
-          noteId: note._id,
-          shareType,
-          accessType,
-          password,
-          expiryDate,
-        }),
+      if (data.success) {
+        setNote(data.note);
       }
-    );
+    } catch (error) {
+      console.error(error);
+    }
+  };
 
-    const data =
-      await response.json();
+  const generateShareLink =
+    async () => {
+      if (!note) return;
 
-    if (data.success) {
-      setShareUrl(
-        data.shareUrl
+      try {
+        setLoading(true);
+
+        const response =
+          await fetch(
+            "/api/share/create",
+            {
+              method: "POST",
+              headers: {
+                "Content-Type":
+                  "application/json",
+              },
+              body: JSON.stringify({
+                noteId: note._id,
+                shareType,
+                accessType,
+                password,
+                expiryDate,
+              }),
+            }
+          );
+
+        const data =
+          await response.json();
+
+        if (data.success) {
+          setShareUrl(
+            data.shareUrl
+          );
+
+          // NEW
+          setShareId(
+            data.share._id
+          );
+        } else {
+          alert(
+            data.message ||
+              "Failed to create share link"
+          );
+        }
+      } catch (error) {
+        console.error(error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(
+        shareUrl
       );
-    } else {
+
       alert(
-        data.message ||
-          "Failed to create share link"
+        "Link copied successfully"
+      );
+    } catch (error) {
+      console.error(error);
+
+      alert(
+        "Failed to copy link"
       );
     }
-  } catch (error) {
-    console.error(error);
-  } finally {
-    setLoading(false);
-  }
-};
+  };
 
+  // NEW
+  const revokeLink =
+    async () => {
+      try {
+        const response =
+          await fetch(
+            "/api/share/revoke",
+            {
+              method: "POST",
+              headers: {
+                "Content-Type":
+                  "application/json",
+              },
+              body: JSON.stringify({
+                shareId,
+              }),
+            }
+          );
 
-const copyLink = async () => {
-try {
-await navigator.clipboard.writeText(
-shareUrl
-);
+        const data =
+          await response.json();
 
+        if (data.success) {
+          alert(
+            "Link revoked successfully"
+          );
 
-  alert(
-    "Link copied successfully"
-  );
-} catch (error) {
-  console.error(error);
-
-  alert(
-    "Failed to copy link"
-  );
-}
-
-
-};
-
-if (!note) {
-return ( <div className="p-6">
-Loading... </div>
-);
-}
-
-return ( <div className="max-w-3xl mx-auto p-6"> <h1 className="text-3xl font-bold">
-{note.title} </h1>
-
-  <div className="mt-6 border rounded-lg p-6">
-    <p>{note.content}</p>
-  </div>
-
-  <div className="mt-6 border rounded-lg p-6 space-y-4">
-    <h2 className="text-xl font-semibold">
-      Share Settings
-    </h2>
-
-    <div>
-      <label className="block mb-2">
-        Share Type
-      </label>
-
-      <select
-        value={shareType}
-        onChange={(e) =>
-          setShareType(
-            e.target.value
-          )
+          setShareUrl("");
+          setShareId("");
+        } else {
+          alert(
+            data.message ||
+              "Failed to revoke link"
+          );
         }
-        className="w-full border rounded p-2"
-      >
-        <option value="ONE_TIME">
-          One Time
-        </option>
+      } catch (error) {
+        console.error(error);
 
-        <option value="TIME_BASED">
-          Time Based
-        </option>
-      </select>
-    </div>
-
-    <div>
-      <label className="block mb-2">
-        Access Type
-      </label>
-
-      <select
-        value={accessType}
-        onChange={(e) =>
-          setAccessType(
-            e.target.value
-          )
-        }
-        className="w-full border rounded p-2"
-      >
-        <option value="PUBLIC">
-          Public
-        </option>
-
-        <option value="PASSWORD">
-          Password Protected
-        </option>
-      </select>
-    </div>
-
-    {accessType ===
-      "PASSWORD" && (
-      <div>
-        <label className="block mb-2">
-          Password
-        </label>
-
-        <input
-          type="password"
-          value={password}
-          onChange={(e) =>
-            setPassword(
-              e.target.value
-            )
-          }
-          placeholder="Enter password"
-          className="w-full border rounded p-2"
-        />
-      </div>
-    )}
-
-    {shareType ===
-      "TIME_BASED" && (
-      <div>
-        <label className="block mb-2">
-          Expiry Date
-        </label>
-
-        <input
-          type="datetime-local"
-          value={expiryDate}
-          onChange={(e) =>
-            setExpiryDate(
-              e.target.value
-            )
-          }
-          className="w-full border rounded p-2"
-        />
-      </div>
-    )}
-
-    <Button
-      onClick={
-        generateShareLink
+        alert(
+          "Failed to revoke link"
+        );
       }
-      disabled={loading}
-    >
-      {loading
-        ? "Generating..."
-        : "Generate Share Link"}
-    </Button>
-  </div>
+    };
 
-  {shareUrl && (
-    <div className="mt-6 border rounded-lg p-6">
-      <h2 className="text-lg font-semibold mb-3">
-        Share URL
-      </h2>
+  if (!note) {
+    return (
+      <div className="p-6">
+        Loading...
+      </div>
+    );
+  }
 
-      <p className="break-all text-blue-600 mb-4">
-        {shareUrl}
-      </p>
+  return (
+    <div className="max-w-3xl mx-auto p-6">
+      <h1 className="text-3xl font-bold">
+        {note.title}
+      </h1>
 
-      <Button
-        onClick={copyLink}
-      >
-        Copy Link
-      </Button>
+      <div className="mt-6 border rounded-lg p-6">
+        <p>{note.content}</p>
+      </div>
+
+      <div className="mt-6 border rounded-lg p-6 space-y-4">
+        <h2 className="text-xl font-semibold">
+          Share Settings
+        </h2>
+
+        <div>
+          <label className="block mb-2">
+            Share Type
+          </label>
+
+          <select
+            value={shareType}
+            onChange={(e) =>
+              setShareType(
+                e.target.value
+              )
+            }
+            className="w-full border rounded p-2"
+          >
+            <option value="ONE_TIME">
+              One Time
+            </option>
+
+            <option value="TIME_BASED">
+              Time Based
+            </option>
+          </select>
+        </div>
+
+        <div>
+          <label className="block mb-2">
+            Access Type
+          </label>
+
+          <select
+            value={accessType}
+            onChange={(e) =>
+              setAccessType(
+                e.target.value
+              )
+            }
+            className="w-full border rounded p-2"
+          >
+            <option value="PUBLIC">
+              Public
+            </option>
+
+            <option value="PASSWORD">
+              Password Protected
+            </option>
+          </select>
+        </div>
+
+        {accessType ===
+          "PASSWORD" && (
+          <div>
+            <label className="block mb-2">
+              Password
+            </label>
+
+            <input
+              type="password"
+              value={password}
+              onChange={(e) =>
+                setPassword(
+                  e.target.value
+                )
+              }
+              placeholder="Enter password"
+              className="w-full border rounded p-2"
+            />
+          </div>
+        )}
+
+        {shareType ===
+          "TIME_BASED" && (
+          <div>
+            <label className="block mb-2">
+              Expiry Date
+            </label>
+
+            <input
+              type="datetime-local"
+              value={expiryDate}
+              onChange={(e) =>
+                setExpiryDate(
+                  e.target.value
+                )
+              }
+              className="w-full border rounded p-2"
+            />
+          </div>
+        )}
+
+        <Button
+          onClick={
+            generateShareLink
+          }
+          disabled={loading}
+        >
+          {loading
+            ? "Generating..."
+            : "Generate Share Link"}
+        </Button>
+      </div>
+
+      {shareUrl && (
+        <div className="mt-6 border rounded-lg p-6">
+          <h2 className="text-lg font-semibold mb-3">
+            Share URL
+          </h2>
+
+          <p className="break-all text-blue-600 mb-4">
+            {shareUrl}
+          </p>
+
+          <div className="flex gap-3">
+            <Button
+              onClick={copyLink}
+            >
+              Copy Link
+            </Button>
+
+            <Button
+              variant="destructive"
+              onClick={
+                revokeLink
+              }
+            >
+              Revoke Link
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
-  )}
-</div>
-
-
-);
+  );
 }
