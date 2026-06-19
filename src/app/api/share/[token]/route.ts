@@ -6,22 +6,31 @@ import Note from "@/server/models/Note";
 
 export async function GET(
   request: Request,
-  { params }: { params: Promise<{ token: string }> }
+  {
+    params,
+  }: {
+    params: Promise<{
+      token: string;
+    }>;
+  }
 ) {
   try {
     await connectDB();
 
-    const { token } = await params;
+    const { token } =
+      await params;
 
-    const share = await Share.findOne({
-      token,
-    });
+    const share =
+      await Share.findOne({
+        token,
+      });
 
     if (!share) {
       return NextResponse.json(
         {
           success: false,
-          message: "Invalid share link",
+          message:
+            "Invalid share link",
         },
         { status: 404 }
       );
@@ -31,20 +40,12 @@ export async function GET(
       return NextResponse.json(
         {
           success: false,
-          message: "This link has been revoked",
-        },
-        { status: 403 }
-      );
-    }
-
-    if (
-      share.shareType === "ONE_TIME" &&
-      share.used
-    ) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "This link has already been used",
+          message:
+            "This link has been revoked",
+          shareInfo: {
+            accessType:
+              share.accessType,
+          },
         },
         { status: 403 }
       );
@@ -52,26 +53,70 @@ export async function GET(
 
     if (
       share.expiresAt &&
-      new Date() > new Date(share.expiresAt)
+      new Date() >
+        new Date(
+          share.expiresAt
+        )
     ) {
       return NextResponse.json(
         {
           success: false,
-          message: "This link has expired",
+          message:
+            "This link has expired",
+          shareInfo: {
+            accessType:
+              share.accessType,
+          },
         },
         { status: 403 }
       );
     }
 
-    const note = await Note.findById(
-      share.noteId
-    );
+    if (
+      share.accessType ===
+      "PASSWORD"
+    ) {
+      return NextResponse.json({
+        success: false,
+        message:
+          "Password required",
+        shareInfo: {
+          accessType:
+            share.accessType,
+        },
+      });
+    }
+
+    if (
+      share.shareType ===
+        "ONE_TIME" &&
+      share.used
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            "This link has already been used",
+          shareInfo: {
+            accessType:
+              share.accessType,
+          },
+        },
+        { status: 403 }
+      );
+    }
+
+    const note =
+      await Note.findById(
+        share.noteId
+      );
 
     if (!note) {
       return NextResponse.json(
         {
           success: false,
-          message: "Note not found",
+          message:
+            "Note not found",
         },
         { status: 404 }
       );
@@ -87,7 +132,8 @@ export async function GET(
     );
 
     if (
-      share.shareType === "ONE_TIME"
+      share.shareType ===
+      "ONE_TIME"
     ) {
       await Share.findByIdAndUpdate(
         share._id,
